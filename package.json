@@ -1,0 +1,40 @@
+{
+  "name": "samever",
+  "version": "0.1.0",
+  "description": "Catch runtime version drift before CI does.",
+  "type": "module",
+  "bin": {
+    "samever": "./bin/samever.js"
+  },
+  "exports": "./src/index.js",
+  "files": [
+    "bin",
+    "src"
+  ],
+  "scripts": {
+    "check": "node --check bin/samever.js && node --check src/index.js && node --check src/constraints.js && node --check src/detect.js && node --check src/format.js",
+    "test": "node --test",
+    "verify": "npm run check && npm test"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "ci",
+    "docker",
+    "lint",
+    "node",
+    "python",
+    "toolchain"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Guflly/samever.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Guflly/samever/issues"
+  },
+  "homepage": "https://github.com/Guflly/samever#readme",
+  "author": "Guflly",
+  "license": "MIT"
+}

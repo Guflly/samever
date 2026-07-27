@@ -1,0 +1,19 @@
+name: Bug report
+description: Report a wrong result or crash
+body:
+  - type: textarea
+    attributes:
+      label: Minimal example
+      description: Use synthetic file contents only.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: samever version
+    validations:
+      required: true

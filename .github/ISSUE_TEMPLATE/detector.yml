@@ -1,0 +1,20 @@
+name: Detector request
+description: Propose another runtime or declaration file
+body:
+  - type: input
+    attributes:
+      label: Tool or file
+      placeholder: rust-toolchain.toml
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Real-world format
+      description: Link to its official documentation and show a synthetic example.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Drift to catch
+    validations:
+      required: true
