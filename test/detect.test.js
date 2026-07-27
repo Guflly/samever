@@ -11,18 +11,23 @@ test("finds aligned Node.js and Python declarations", async () => {
 
   assert.equal(result.ok, true);
   assert.deepEqual(
+    
     result.runtimes.map((runtime) => runtime.runtime),
-    ["node", "python"],
+    ["go","node", "python"],
   );
-  assert.equal(result.runtimes[0].declarations.length, 5);
+  assert.equal(result.runtimes[0].declarations.length, 3);
   assert.equal(result.runtimes[1].declarations.length, 5);
+  assert.equal(result.runtimes[2].declarations.length, 5);
 });
 
 test("finds Docker and project-file drift", async () => {
   const result = await inspect(path.join(here, "fixtures", "drift"));
 
   assert.equal(result.ok, false);
-  assert.equal(result.runtimes[0].runtime, "node");
+  assert.deepEqual(
+  result.runtimes.map((runtime) => runtime.runtime),
+  ["go", "node"],
+);
 });
 
 test("returns an empty success for a directory with no declarations", async () => {
