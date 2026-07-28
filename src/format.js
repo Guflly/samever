@@ -2,6 +2,12 @@ function location(declaration) {
   return declaration.line ? `${declaration.file}:${declaration.line}` : declaration.file;
 }
 
+const LABELS = {
+  go: "Go",
+  node: "Node.js",
+  python: "Python",
+};
+
 export function formatHuman(result) {
   if (result.runtimes.length === 0) {
     return "No supported runtime declarations found.";
@@ -14,7 +20,7 @@ export function formatHuman(result) {
     });
 
     if (!runtime.ok) {
-      const label = runtime.runtime === "node" ? "Node.js" : "Python";
+      const label = LABELS[runtime.runtime] ?? runtime.runtime;
       rows.push("", `  No ${label} version satisfies every declaration.`);
     } else if (runtime.declarations.some((declaration) => !declaration.parsed)) {
       rows.push("", "  Some declarations could not be parsed.");

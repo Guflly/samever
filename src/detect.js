@@ -61,6 +61,24 @@ async function detectPyproject(root, output) {
     if (match) add(output, "python", "pyproject.toml", match[1], index + 1);
   }
 }
+async function detectGoMod(root, output) {
+  const content = await read(root, "go.mod");
+  if (!content) return;
+
+  const lines = content.split(/\r?\n/);
+
+  for (const [index, line] of lines.entries()) {
+    const go = line.match(/^\s*go\s+(\S+)/);
+    if (go) {
+      add(output, "go", "go.mod", go[1], index + 1);
+    }
+
+    const toolchain = line.match(/^\s*toolchain\s+go(\S+)/);
+    if (toolchain) {
+      add(output, "go", "go.mod", toolchain[1], index + 1);
+    }
+  }
+}
 
 async function detectToolVersions(root, output) {
   const content = await read(root, ".tool-versions");
@@ -96,8 +114,17 @@ async function detectDockerfiles(root, output) {
     if (!entry.isFile() || !/^Dockerfile(?:\..+)?$/i.test(entry.name)) continue;
     const content = await read(root, entry.name);
     for (const [index, line] of content.split(/\r?\n/).entries()) {
-      const match = line.match(/^\s*FROM\s+(?:[^/\s]+\/)?(node|python):([^\s@]+)/i);
-      if (match) add(output, match[1].toLowerCase(), entry.name, match[2], index + 1);
+      const match = line.match(
+        /^\s*FROM\s+(?:[^/\s]+\/)?(node|python|golang):([^\s@]+)/i,
+      );
+      if (match)
+        add(
+          output,
+          match[1].toLowerCase() === "golang" ? "go" : match[1].toLowerCase(),
+          entry.name,
+          match[2],
+          index + 1,
+        );
     }
   }
 }
@@ -124,7 +151,7 @@ async function detectGithubActions(root, output) {
     let remaining = 0;
 
     for (const [index, line] of lines.entries()) {
-      const action = line.match(/uses:\s*actions\/setup-(node|python)@/i);
+      const action = line.match(/uses:\s*actions\/setup-(node|python|go)@/i);
       if (action) {
         runtime = action[1].toLowerCase();
         remaining = 12;
@@ -135,7 +162,7 @@ async function detectGithubActions(root, output) {
         continue;
       }
       remaining -= 1;
-      const declared = line.match(/(?:node-version|python-version):\s*["']?([^"'#\s]+)/i);
+      const declared = line.match(/(?:node-version|python-version|go-version):\s*["']?([^"'#\s]+)/i);
       if (runtime && declared && !declared[1].startsWith("${{")) {
         add(output, runtime, file, declared[1], index + 1);
         runtime = null;
@@ -150,6 +177,7 @@ export async function detectDeclarations(root) {
     detectVersionFiles(root, output),
     detectPackageJson(root, output),
     detectPyproject(root, output),
+    detectGoMod(root, output),
     detectToolVersions(root, output),
     detectMise(root, output),
     detectDockerfiles(root, output),
