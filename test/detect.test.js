@@ -28,6 +28,7 @@ test("finds Docker and project-file drift", async () => {
   );
   const go = result.runtimes.find((runtime) => runtime.runtime === "go");
 
+  assert.ok(go);
   assert.equal(go.ok, false);
 });
 
