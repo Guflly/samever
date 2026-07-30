@@ -61,6 +61,24 @@ async function detectPyproject(root, output) {
     if (match) add(output, "python", "pyproject.toml", match[1], index + 1);
   }
 }
+async function detectGoMod(root, output) {
+  const content = await read(root, "go.mod");
+  if (!content) return;
+
+  const lines = content.split(/\r?\n/);
+
+  for (const [index, line] of lines.entries()) {
+    const go = line.match(/^\s*go\s+(\S+)/);
+    if (go) {
+      add(output, "go", "go.mod", go[1], index + 1);
+    }
+
+    const toolchain = line.match(/^\s*toolchain\s+go(\S+)/);
+    if (toolchain) {
+      add(output, "go", "go.mod", toolchain[1], index + 1);
+    }
+  }
+}
 
 async function detectCargoToml(root, output) {
   const content = await read(root, "Cargo.toml");
