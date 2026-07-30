@@ -15,6 +15,7 @@ test("finds aligned Node.js, golang, Rust, and Python declarations", async () =>
     ["go", "node", "python", "rust"],
   );
   assert.equal(result.runtimes[0].declarations.length, 3);
+  assert.equal(result.runtimes[0].declarations.length, 3);
   assert.equal(result.runtimes[1].declarations.length, 5);
   assert.equal(result.runtimes[2].declarations.length, 5);
   assert.equal(result.runtimes[3].declarations.length, 4);
