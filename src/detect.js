@@ -191,9 +191,10 @@ async function detectGithubActions(root, output) {
         continue;
       }
       remaining -= 1;
-      const declared = line.match(
-        /(?:node-version|python-version|go-version|toolchain):\s*["']?([^"'#\s]+)/i,
-      );
+      const declared =
+        runtime === "rust"
+          ? line.match(/toolchain:\s*["']?([^"'#\s]+)/i)
+          : line.match(/(?:node-version|python-version|go-version):\s*["']?([^"'#\s]+)/i);
       if (runtime && declared && !declared[1].startsWith("${{")) {
         add(output, runtime, file, declared[1], index + 1);
         runtime = null;
