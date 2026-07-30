@@ -61,6 +61,33 @@ async function detectPyproject(root, output) {
     if (match) add(output, "python", "pyproject.toml", match[1], index + 1);
   }
 }
+
+async function detectCargoToml(root, output) {
+  const content = await read(root, "Cargo.toml");
+  if (!content) return;
+  const lines = content.split(/\r?\n/);
+
+  for (const [index, line] of lines.entries()) {
+    const match = line.match(/^\s*rust-version\s*=\s*["']([^"']+)["']/);
+    if (match) {
+      add(output, "rust", "Cargo.toml", match[1], index + 1);
+    }
+  }
+}
+
+async function detectRustToolchain(root, output) {
+  const content = await read(root, "rust-toolchain.toml");
+  if (!content) return;
+  const lines = content.split(/\r?\n/);
+
+  for (const [index, line] of lines.entries()) {
+    const match = line.match(/^\s*channel\s*=\s*["']([^"']+)["']/);
+    if (match) {
+      add(output, "rust", "rust-toolchain.toml", match[1], index + 1);
+    }
+  }
+}
+
 async function detectGoMod(root, output) {
   const content = await read(root, "go.mod");
   if (!content) return;
@@ -115,7 +142,7 @@ async function detectDockerfiles(root, output) {
     const content = await read(root, entry.name);
     for (const [index, line] of content.split(/\r?\n/).entries()) {
       const match = line.match(
-        /^\s*FROM\s+(?:[^/\s]+\/)?(node|python|golang):([^\s@]+)/i,
+        /^\s*FROM\s+(?:[^/\s]+\/)?(node|python|golang|rust):([^\s@]+)/i,
       );
       if (match)
         add(
@@ -151,9 +178,11 @@ async function detectGithubActions(root, output) {
     let remaining = 0;
 
     for (const [index, line] of lines.entries()) {
-      const action = line.match(/uses:\s*actions\/setup-(node|python|go)@/i);
+      const action = line.match(
+        /uses:\s*(?:actions\/setup-(node|python|go)|dtolnay\/rust-toolchain)@/i,
+      );
       if (action) {
-        runtime = action[1].toLowerCase();
+        runtime = action[1] ? action[1].toLowerCase() : "rust";
         remaining = 12;
         continue;
       }
@@ -162,7 +191,9 @@ async function detectGithubActions(root, output) {
         continue;
       }
       remaining -= 1;
-      const declared = line.match(/(?:node-version|python-version|go-version):\s*["']?([^"'#\s]+)/i);
+      const declared = line.match(
+        /(?:node-version|python-version|go-version|toolchain):\s*["']?([^"'#\s]+)/i,
+      );
       if (runtime && declared && !declared[1].startsWith("${{")) {
         add(output, runtime, file, declared[1], index + 1);
         runtime = null;
@@ -178,6 +209,8 @@ export async function detectDeclarations(root) {
     detectPackageJson(root, output),
     detectPyproject(root, output),
     detectGoMod(root, output),
+    detectCargoToml(root, output),
+    detectRustToolchain(root, output),
     detectToolVersions(root, output),
     detectMise(root, output),
     detectDockerfiles(root, output),
