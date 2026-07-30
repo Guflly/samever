@@ -22,7 +22,6 @@ export function formatHuman(result) {
 
     if (!runtime.ok) {
       const label = LABELS[runtime.runtime] ?? runtime.runtime;
-      const label = LABELS[runtime.runtime] ?? runtime.runtime;
       rows.push("", `  No ${label} version satisfies every declaration.`);
     } else if (runtime.declarations.some((declaration) => !declaration.parsed)) {
       rows.push("", "  Some declarations could not be parsed.");
