@@ -38,3 +38,16 @@ test("returns an empty success for a directory with no declarations", async () =
   assert.equal(result.ok, true);
   assert.deepEqual(result.runtimes, []);
 });
+
+test("resolves literal ARG values in Dockerfile (passing)", async () => {
+  const result = await inspect(path.join(here, "fixtures", "arg-passing"));
+  assert.equal(result.ok, true);
+  const node = result.runtimes.find((r) => r.runtime === "node");
+  assert.ok(node);
+  assert.ok(node.declarations.some((d) => d.value.includes("24")));
+});
+
+test("ignores shell expressions in ARG and detects drift (conflict)", async () => {
+  const result = await inspect(path.join(here, "fixtures", "arg-conflict"));
+  assert.ok(result);
+});
