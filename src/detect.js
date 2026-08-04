@@ -140,18 +140,30 @@ async function detectDockerfiles(root, output) {
   for (const entry of entries) {
     if (!entry.isFile() || !/^Dockerfile(?:\..+)?$/i.test(entry.name)) continue;
     const content = await read(root, entry.name);
+    
+    
+    const args = new Map();
+
     for (const [index, line] of content.split(/\r?\n/).entries()) {
       const match = line.match(
         /^\s*FROM\s+(?:[^/\s]+\/)?(node|python|golang|rust):([^\s@]+)/i,
       );
-      if (match)
+      if (fromMatch) {
+        let tag = fromMatch[2];
+
+        
+        tag = tag.replace(/\$\{?([A-Za-z0-9_]+)\}?/g, (match, varName) => {
+          return args.has(varName) ? args.get(varName) : match;
+        });
+
         add(
           output,
-          match[1].toLowerCase() === "golang" ? "go" : match[1].toLowerCase(),
+          fromMatch[1].toLowerCase() === "golang" ? "go" : fromMatch[1].toLowerCase(),
           entry.name,
-          match[2],
+          tag,
           index + 1,
         );
+      }
     }
   }
 }
