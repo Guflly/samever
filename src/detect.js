@@ -11,7 +11,9 @@ async function read(root, relative) {
 }
 
 function add(output, runtime, file, value, line = null) {
-  const cleaned = String(value).trim().replace(/^["']|["']$/g, "");
+  const cleaned = String(value)
+    .trim()
+    .replace(/^["']|["']$/g, "");
   if (!cleaned) return;
   output.push({ runtime, file, line, value: cleaned });
 }
@@ -38,7 +40,8 @@ async function detectPackageJson(root, output) {
     return;
   }
 
-  if (data.engines?.node) add(output, "node", "package.json", data.engines.node);
+  if (data.engines?.node)
+    add(output, "node", "package.json", data.engines.node);
   if (data.volta?.node) add(output, "node", "package.json", data.volta.node);
 
   const runtimes = Array.isArray(data.devEngines?.runtime)
@@ -114,7 +117,13 @@ async function detectToolVersions(root, output) {
   for (const [index, line] of content.split(/\r?\n/).entries()) {
     const match = line.trim().match(/^(nodejs|python)\s+(\S+)/);
     if (match) {
-      add(output, match[1] === "nodejs" ? "node" : "python", ".tool-versions", match[2], index + 1);
+      add(
+        output,
+        match[1] === "nodejs" ? "node" : "python",
+        ".tool-versions",
+        match[2],
+        index + 1,
+      );
     }
   }
 }
@@ -140,38 +149,36 @@ async function detectDockerfiles(root, output) {
   for (const entry of entries) {
     if (!entry.isFile() || !/^Dockerfile(?:\..+)?$/i.test(entry.name)) continue;
     const content = await read(root, entry.name);
-    
-    
+
     const args = new Map();
 
     for (const [index, line] of content.split(/\r?\n/).entries()) {
-      
       const argMatch = line.match(/^\s*ARG\s+([A-Za-z0-9_]+)=(.*)$/i);
       if (argMatch) {
         const [, key, val] = argMatch;
         const cleanedVal = val.trim().replace(/^["']|["']$/g, "");
 
-        
         if (!cleanedVal.includes("$") && !cleanedVal.includes("`")) {
           args.set(key, cleanedVal);
         }
       }
 
-      
       const fromMatch = line.match(
-        /^\s*FROM\s+(?:[^/\s]+\/)?(node|python|golang):([^\s@]+)/i,
+        /^\s*FROM\s+(?:[^/\s]+\/)?(node|python|golang|rust):([^\s@]+)/i,
       );
+
       if (fromMatch) {
         let tag = fromMatch[2];
 
-        
-        tag = tag.replace(/\$\{?([A-Za-z0-9_]+)\}?/g, (match, varName) => {
-          return args.has(varName) ? args.get(varName) : match;
-        });
+        tag = tag.replace(/\$\{?([A-Za-z0-9_]+)\}?/g, (match, varName) =>
+          args.has(varName) ? args.get(varName) : match,
+        );
 
         add(
           output,
-          fromMatch[1].toLowerCase() === "golang" ? "go" : fromMatch[1].toLowerCase(),
+          fromMatch[1].toLowerCase() === "golang"
+            ? "go"
+            : fromMatch[1].toLowerCase(),
           entry.name,
           tag,
           index + 1,
@@ -192,7 +199,9 @@ async function walkYamlFiles(root, relative = ".github/workflows") {
   }
   return entries
     .filter((entry) => entry.isFile() && /\.ya?ml$/i.test(entry.name))
-    .map((entry) => path.posix.join(relative.replaceAll("\\", "/"), entry.name));
+    .map((entry) =>
+      path.posix.join(relative.replaceAll("\\", "/"), entry.name),
+    );
 }
 
 async function detectGithubActions(root, output) {
@@ -219,7 +228,9 @@ async function detectGithubActions(root, output) {
       const declared =
         runtime === "rust"
           ? line.match(/toolchain:\s*["']?([^"'#\s]+)/i)
-          : line.match(/(?:node-version|python-version|go-version):\s*["']?([^"'#\s]+)/i);
+          : line.match(
+              /(?:node-version|python-version|go-version):\s*["']?([^"'#\s]+)/i,
+            );
       if (runtime && declared && !declared[1].startsWith("${{")) {
         add(output, runtime, file, declared[1], index + 1);
         runtime = null;
