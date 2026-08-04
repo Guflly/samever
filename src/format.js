@@ -6,6 +6,7 @@ const LABELS = {
   go: "Go",
   node: "Node.js",
   python: "Python",
+  rust: "Rust",
 };
 
 export function formatHuman(result) {

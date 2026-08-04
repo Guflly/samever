@@ -11,7 +11,9 @@ async function read(root, relative) {
 }
 
 function add(output, runtime, file, value, line = null) {
-  const cleaned = String(value).trim().replace(/^["']|["']$/g, "");
+  const cleaned = String(value)
+    .trim()
+    .replace(/^["']|["']$/g, "");
   if (!cleaned) return;
   output.push({ runtime, file, line, value: cleaned });
 }
@@ -38,7 +40,8 @@ async function detectPackageJson(root, output) {
     return;
   }
 
-  if (data.engines?.node) add(output, "node", "package.json", data.engines.node);
+  if (data.engines?.node)
+    add(output, "node", "package.json", data.engines.node);
   if (data.volta?.node) add(output, "node", "package.json", data.volta.node);
 
   const runtimes = Array.isArray(data.devEngines?.runtime)
@@ -61,6 +64,33 @@ async function detectPyproject(root, output) {
     if (match) add(output, "python", "pyproject.toml", match[1], index + 1);
   }
 }
+
+async function detectCargoToml(root, output) {
+  const content = await read(root, "Cargo.toml");
+  if (!content) return;
+  const lines = content.split(/\r?\n/);
+
+  for (const [index, line] of lines.entries()) {
+    const match = line.match(/^\s*rust-version\s*=\s*["']([^"']+)["']/);
+    if (match) {
+      add(output, "rust", "Cargo.toml", match[1], index + 1);
+    }
+  }
+}
+
+async function detectRustToolchain(root, output) {
+  const content = await read(root, "rust-toolchain.toml");
+  if (!content) return;
+  const lines = content.split(/\r?\n/);
+
+  for (const [index, line] of lines.entries()) {
+    const match = line.match(/^\s*channel\s*=\s*["']([^"']+)["']/);
+    if (match) {
+      add(output, "rust", "rust-toolchain.toml", match[1], index + 1);
+    }
+  }
+}
+
 async function detectGoMod(root, output) {
   const content = await read(root, "go.mod");
   if (!content) return;
@@ -87,7 +117,13 @@ async function detectToolVersions(root, output) {
   for (const [index, line] of content.split(/\r?\n/).entries()) {
     const match = line.trim().match(/^(nodejs|python)\s+(\S+)/);
     if (match) {
-      add(output, match[1] === "nodejs" ? "node" : "python", ".tool-versions", match[2], index + 1);
+      add(
+        output,
+        match[1] === "nodejs" ? "node" : "python",
+        ".tool-versions",
+        match[2],
+        index + 1,
+      );
     }
   }
 }
@@ -113,38 +149,36 @@ async function detectDockerfiles(root, output) {
   for (const entry of entries) {
     if (!entry.isFile() || !/^Dockerfile(?:\..+)?$/i.test(entry.name)) continue;
     const content = await read(root, entry.name);
-    
-    
+
     const args = new Map();
 
     for (const [index, line] of content.split(/\r?\n/).entries()) {
-      
       const argMatch = line.match(/^\s*ARG\s+([A-Za-z0-9_]+)=(.*)$/i);
       if (argMatch) {
         const [, key, val] = argMatch;
         const cleanedVal = val.trim().replace(/^["']|["']$/g, "");
 
-        
         if (!cleanedVal.includes("$") && !cleanedVal.includes("`")) {
           args.set(key, cleanedVal);
         }
       }
 
-      
       const fromMatch = line.match(
-        /^\s*FROM\s+(?:[^/\s]+\/)?(node|python|golang):([^\s@]+)/i,
+        /^\s*FROM\s+(?:[^/\s]+\/)?(node|python|golang|rust):([^\s@]+)/i,
       );
+
       if (fromMatch) {
         let tag = fromMatch[2];
 
-        
-        tag = tag.replace(/\$\{?([A-Za-z0-9_]+)\}?/g, (match, varName) => {
-          return args.has(varName) ? args.get(varName) : match;
-        });
+        tag = tag.replace(/\$\{?([A-Za-z0-9_]+)\}?/g, (match, varName) =>
+          args.has(varName) ? args.get(varName) : match,
+        );
 
         add(
           output,
-          fromMatch[1].toLowerCase() === "golang" ? "go" : fromMatch[1].toLowerCase(),
+          fromMatch[1].toLowerCase() === "golang"
+            ? "go"
+            : fromMatch[1].toLowerCase(),
           entry.name,
           tag,
           index + 1,
@@ -165,7 +199,9 @@ async function walkYamlFiles(root, relative = ".github/workflows") {
   }
   return entries
     .filter((entry) => entry.isFile() && /\.ya?ml$/i.test(entry.name))
-    .map((entry) => path.posix.join(relative.replaceAll("\\", "/"), entry.name));
+    .map((entry) =>
+      path.posix.join(relative.replaceAll("\\", "/"), entry.name),
+    );
 }
 
 async function detectGithubActions(root, output) {
@@ -176,9 +212,11 @@ async function detectGithubActions(root, output) {
     let remaining = 0;
 
     for (const [index, line] of lines.entries()) {
-      const action = line.match(/uses:\s*actions\/setup-(node|python|go)@/i);
+      const action = line.match(
+        /uses:\s*(?:actions\/setup-(node|python|go)|dtolnay\/rust-toolchain)@/i,
+      );
       if (action) {
-        runtime = action[1].toLowerCase();
+        runtime = action[1] ? action[1].toLowerCase() : "rust";
         remaining = 12;
         continue;
       }
@@ -187,7 +225,12 @@ async function detectGithubActions(root, output) {
         continue;
       }
       remaining -= 1;
-      const declared = line.match(/(?:node-version|python-version|go-version):\s*["']?([^"'#\s]+)/i);
+      const declared =
+        runtime === "rust"
+          ? line.match(/toolchain:\s*["']?([^"'#\s]+)/i)
+          : line.match(
+              /(?:node-version|python-version|go-version):\s*["']?([^"'#\s]+)/i,
+            );
       if (runtime && declared && !declared[1].startsWith("${{")) {
         add(output, runtime, file, declared[1], index + 1);
         runtime = null;
@@ -203,6 +246,8 @@ export async function detectDeclarations(root) {
     detectPackageJson(root, output),
     detectPyproject(root, output),
     detectGoMod(root, output),
+    detectCargoToml(root, output),
+    detectRustToolchain(root, output),
     detectToolVersions(root, output),
     detectMise(root, output),
     detectDockerfiles(root, output),
